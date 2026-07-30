@@ -11,7 +11,7 @@ Before you begin, ensure you have the following:
     * A computer running Windows, macOS, or Linux.
     * [CP210x USB to UART Bridge Drivers](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers) installed. Download and install the drivers appropriate for your operating system.
 * **Firmware File:**
-    * Download the latest `free-grilly-xxxx-xx-xx-full.bin` file from the [Releases page](https://github.com/epiecs/free-grilly/releases) of this repository. Make sure to use the `full` variant.
+    * Download the latest `free-grilly-xxxx-xx-xx-full.bin` file from the [Releases page](https://github.com/BigDi/free-grilly-hub-firmware/releases) of this repository. Make sure to use the `full` variant.
 
 ## Flash via the expressif web interface - short version without screenshots
 

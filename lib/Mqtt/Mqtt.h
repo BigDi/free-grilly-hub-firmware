@@ -9,8 +9,6 @@ private:
 
     // topics to publish to
     String pub_topic_grill          = "";
-    String pub_topic_settings       = "";
-    String pub_topic_probes         = "";
     
     // topics to subscribe to
     String sub_topic_settings       = "";
@@ -24,8 +22,7 @@ public:
     void setup(String mqtt_broker, int mqtt_port = 1883);
     
     void publish_grill();
-    void publish_probes();
-    void publish_settings();
+    void publish_ha_discovery();
     
     bool reconnect();
 

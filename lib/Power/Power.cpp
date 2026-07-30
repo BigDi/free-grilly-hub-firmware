@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Power.h>
 #include <Wire.h>
+#include <esp_pm.h>
 
 #include "Config.h"
 #include "Grill.h"
@@ -91,6 +92,7 @@ bool bat::chargeFlag(void) {
 bool bat::read_battery(void) {
 	grill::battery_percentage  = soc(FILTERED);
 	grill::battery_charging 	= chargeFlag();
+	grill::battery_millivolts   = (int) (voltage() * 1000.0f + 0.5f);
 	return true;
 }
 
@@ -152,7 +154,6 @@ uint16_t bat::i2cWriteBytes(uint8_t subAddress, uint8_t * src, uint8_t count) {
 pwr::pwr() {};
 
 bool pwr::init(void) {
-	//!pinMode(gpio::power_screen_backlight, OUTPUT);
 	ledcSetup(gpio::pwm_screen_channel, gpio::pwm_screen_frequency, gpio::pwm_screen_resolution);
 	ledcAttachPin(gpio::power_screen_backlight, gpio::pwm_screen_channel);
 	setScreenBrightness(config::backlight_brightness);
@@ -194,7 +195,7 @@ bool pwr::setScreenBrightness(int brightness) {
 		brightness = 255;
 	}
 
-	ledcWrite(gpio::pwm_screen_channel , brightness);
+	ledcWrite(gpio::pwm_screen_channel, brightness);
 	return true;
 }
 
@@ -211,6 +212,23 @@ bool pwr::startup(void) {
 	setPowerRail(ENABLE,gpio::power_adc_circuit);
 	setPowerRail(ENABLE,gpio::power_probes);
 	return true;
+}
+
+bool pwr::enable_power_management(void) {
+    // Dynamic Frequency Scaling: CPU idles at 80 MHz, boosts to 240 MHz under load.
+    // light_sleep_enable = false keeps HSPI (probes) and I2C (battery gauge) always-on.
+    esp_pm_config_esp32_t pm_cfg = {};
+    pm_cfg.max_freq_mhz      = 240;
+    pm_cfg.min_freq_mhz      = 80;
+    pm_cfg.light_sleep_enable = false;
+
+    esp_err_t ret = esp_pm_configure(&pm_cfg);
+    if (ret != ESP_OK) {
+        Serial.println("Power: DFS not available on this build (esp_pm_configure failed)");
+        return false;
+    }
+    Serial.println("Power: DFS enabled (80–240 MHz)");
+    return true;
 }
 
 bat battery;

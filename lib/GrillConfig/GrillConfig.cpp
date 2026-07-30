@@ -13,7 +13,7 @@
 #include "Config.h"
 #include "Grill.h"
 #include "Mqtt.h"
-#include "Opengrill.h"
+
 #include "Power.h"
 #include "Probe.h"
 #include "Util.h"
@@ -51,7 +51,7 @@ void GrillConfig::load_settings(){
     config::grill_name                = config::settings_storage.getString("grill_name", "Free-Grilly");
     config::grill_uuid                = config::settings_storage.getString("grill_uuid", "");
 
-    config::temperature_unit          = config::settings_storage.getString("temp_unit");
+    config::temperature_unit          = config::settings_storage.getString("temp_unit", "celcius");
     config::beep_enabled              = config::settings_storage.getBool("beep_enabled");
     config::beep_on_ready             = config::settings_storage.getBool("beep_on_ready");
     config::beep_outside_target       = config::settings_storage.getBool("beep_out_targ");
@@ -61,15 +61,30 @@ void GrillConfig::load_settings(){
     config::screen_timeout_minutes    = config::settings_storage.getInt("screen_to_mins");
     config::backlight_timeout_minutes = config::settings_storage.getInt("backl_to_mins");
 
+    // One-time migration: BattloXX commit 6f500e6 changed the backlight default from 0 to 3.
+    // OTA installs that got that default keep 3 in NVS even after the code default was reverted.
+    // Reset to 0 once if the value is still 3 and we have not already migrated this device.
+    if (!config::settings_storage.isKey("backl_migr_v1")) {
+        if (config::backlight_timeout_minutes == 3) {
+            config::backlight_timeout_minutes = 0;
+            config::settings_storage.putInt("backl_to_mins", 0);
+        }
+        config::settings_storage.putBool("backl_migr_v1", true);
+    }
+
     config::backlight_brightness      = config::settings_storage.getInt("backl_bright", 5);
 
-    config::opengrill_server          = config::settings_storage.getString("opengrill_srv");
+    config::power_saving              = config::settings_storage.getBool("power_saving", false);
+
+
 
     config::mqtt_broker               = config::settings_storage.getString("mqtt_broker");
     config::mqtt_port                 = config::settings_storage.getInt("mqtt_port", 1883);
     config::mqtt_topic                = config::settings_storage.getString("mqtt_topic", "free-grilly");
     config::mqtt_user                 = config::settings_storage.getString("mqtt_user");
     config::mqtt_password             = config::settings_storage.getString("mqtt_password");
+    config::mqtt_ha_discovery         = config::settings_storage.getBool("mqtt_ha_disc", false);
+    config::mqtt_ha_discovery_prefix  = config::settings_storage.getString("mqtt_ha_disc_pr", "homeassistant");
 
     // Wifi
     config::wifi_ssid                 = config::settings_storage.getString("wifi_ssid", "");
@@ -111,14 +126,17 @@ void GrillConfig::save_settings(){
     config::settings_storage.putInt("screen_to_mins", config::screen_timeout_minutes);
     config::settings_storage.putInt("backl_to_mins", config::backlight_timeout_minutes);
     config::settings_storage.putInt("backl_bright", config::backlight_brightness);
+    config::settings_storage.putBool("power_saving", config::power_saving);
 
-    config::settings_storage.putString("opengrill_srv", config::opengrill_server);
+
 
     config::settings_storage.putString("mqtt_broker", config::mqtt_broker);
     config::settings_storage.putInt("mqtt_port", config::mqtt_port);
     config::settings_storage.putString("mqtt_topic", config::mqtt_topic);
     config::settings_storage.putString("mqtt_user", config::mqtt_user);
     config::settings_storage.putString("mqtt_password", config::mqtt_password);
+    config::settings_storage.putBool("mqtt_ha_disc", config::mqtt_ha_discovery);
+    config::settings_storage.putString("mqtt_ha_disc_pr", config::mqtt_ha_discovery_prefix);
 
     config::settings_storage.putString("wifi_ssid", config::wifi_ssid);
     config::settings_storage.putString("wifi_password", config::wifi_password);
@@ -145,13 +163,9 @@ void GrillConfig::save_settings(){
 
     if(config::mqtt_broker != ""){
         config::mqtt_client.setup(config::mqtt_broker, config::mqtt_port);
-        config::mqtt_client.publish_settings();
     }
 
-    if(config::opengrill_server != ""){
-        config::opengrill_client.setup(config::opengrill_server, config::opengrill_port);
-        config::opengrill_client.publish_grill();
-    }
+
 
     GrillConfig::print_settings();
 }
@@ -193,14 +207,17 @@ void GrillConfig::initialize_settings(){
     config::settings_storage.putInt("screen_to_mins", config::screen_timeout_minutes);
     config::settings_storage.putInt("backl_to_mins", config::backlight_timeout_minutes);
     config::settings_storage.putInt("backl_bright", config::backlight_brightness);
+    config::settings_storage.putBool("power_saving", config::power_saving);
 
-    config::settings_storage.putString("opengrill_srv", config::opengrill_server);
+
 
     config::settings_storage.putString("mqtt_broker", config::mqtt_broker);
     config::settings_storage.putInt("mqtt_port", config::mqtt_port);
     config::settings_storage.putString("mqtt_topic", config::mqtt_topic);
     config::settings_storage.putString("mqtt_user", config::mqtt_user);
     config::settings_storage.putString("mqtt_password", config::mqtt_password);
+    config::settings_storage.putBool("mqtt_ha_disc", config::mqtt_ha_discovery);
+    config::settings_storage.putString("mqtt_ha_disc_pr", config::mqtt_ha_discovery_prefix);
 
     config::settings_storage.putString("wifi_ssid", "");
     config::settings_storage.putString("wifi_password", "");
@@ -249,9 +266,10 @@ void GrillConfig::print_settings(){
     Serial.println(config::backlight_timeout_minutes);
     Serial.print("-- backlight_brightness: ");
     Serial.println(config::backlight_brightness);
+    Serial.print("-- power_saving: ");
+    Serial.println(config::power_saving);
 
-    Serial.print("-- opengrill_server: ");
-    Serial.println(config::opengrill_server);
+
 
     Serial.print("-- mqtt_broker: ");
     Serial.println(config::mqtt_broker);
@@ -263,6 +281,10 @@ void GrillConfig::print_settings(){
     Serial.println(config::mqtt_user);
     Serial.print("-- mqtt_password: ");
     Serial.println(config::mqtt_password);
+    Serial.print("-- mqtt_ha_discovery: ");
+    Serial.println(config::mqtt_ha_discovery);
+    Serial.print("-- mqtt_ha_discovery_prefix: ");
+    Serial.println(config::mqtt_ha_discovery_prefix);
 
     Serial.print("-- wifi_ssid: ");
     Serial.println(config::wifi_ssid);
@@ -458,9 +480,7 @@ void GrillConfig::save_probes(){
         config::mqtt_client.publish_grill();
     }
 
-    if(config::opengrill_server != ""){
-        config::opengrill_client.publish_probes();
-    }
+
 
     GrillConfig::print_probes();
 }

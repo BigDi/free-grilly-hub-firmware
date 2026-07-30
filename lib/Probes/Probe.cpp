@@ -133,6 +133,11 @@ float Probe::calculate_temperature() {
 
 void Probe::check_temperature_status(){
 
+    // Watchdog: Clear doneness_state if not updated for 3 minutes (180000 ms)
+    if(doneness_state.length() > 0 && (millis() - doneness_last_update_ms > 180000)){
+        doneness_state = "";
+    }
+
     Probe::alarm      = false;
 
     // If the target temperature is 0.0 we do not beep. This prevents free-grilly
@@ -233,7 +238,7 @@ void Probe::set_type(String probe_type, int reference_kohm, int reference_celciu
 }
 
 void Probe::set_temperature(float target_temperature, float minimum_temperature){
-    
+
     Probe::target_temperature = target_temperature;
     Probe::minimum_temperature = minimum_temperature;
 
@@ -244,4 +249,123 @@ void Probe::set_temperature(float target_temperature, float minimum_temperature)
     } else {
         Probe::has_beeped_outside = false;
     }
+}
+
+void Probe::set_doneness(String doneness){
+    Probe::doneness_state = doneness;
+    if(doneness.length() > 0){
+        Probe::doneness_last_update_ms = millis();
+    }
+}
+
+void Probe::set_eta(long eta_seconds){
+    Probe::external_eta_seconds = eta_seconds;
+    if(eta_seconds >= 0){
+        Probe::doneness_last_update_ms = millis();
+    }
+}
+
+// ***********************************
+// * History ringbuffer
+// ***********************************
+
+void Probe::push_history(float temp_c){
+    history[history_head] = (int16_t)(temp_c * 10.0f);
+    history_head = (history_head + 1) % HISTORY_SIZE;
+    if (history_count < HISTORY_SIZE) history_count++;
+}
+
+void Probe::push_coarse(float temp_c){
+    // When the coarse buffer is full, halve its resolution: keep every 2nd
+    // chronological sample and double the interval. Memory stays fixed; the
+    // covered time window doubles each compaction.
+    if (coarse_count >= COARSE_SIZE) {
+        // static, not a stack array: this runs inside task_probes, whose stack is small, and
+        // COARSE_SIZE int16 = 360 B would risk a stack overflow there. Only task_probes calls
+        // push_coarse (sequentially, one probe at a time), so a shared static scratch is safe.
+        static int16_t tmp[COARSE_SIZE];
+        int base = (coarse_head - coarse_count + COARSE_SIZE) % COARSE_SIZE;
+        int kept = 0;
+        for (int i = 0; i < coarse_count; i += 2) {
+            int idx     = (base + i) % COARSE_SIZE;
+            tmp[kept++]  = coarse[idx];
+        }
+        for (int i = 0; i < kept; i++) coarse[i] = tmp[i];
+        coarse_head      = kept;
+        coarse_count     = kept;
+        coarse_interval_s *= 2;
+    }
+
+    coarse[coarse_head] = (int16_t)(temp_c * 10.0f);
+    coarse_head = (coarse_head + 1) % COARSE_SIZE;
+    if (coarse_count < COARSE_SIZE) coarse_count++;
+}
+
+long Probe::seconds_to_target() const {
+    if (!connected || target_temperature <= 0.0f) return -1;
+    
+    // External ETA Override (with Watchdog)
+    if (external_eta_seconds >= 0 && (millis() - doneness_last_update_ms <= 180000)) {
+        long elapsed = (millis() - doneness_last_update_ms) / 1000;
+        long remaining = external_eta_seconds - elapsed;
+        return (remaining >= 0) ? remaining : 0;
+    }
+
+    if (history_count < 6) return -1;
+
+    const int N = (history_count < 20) ? history_count : 20;
+
+    // Collect the last N samples in chronological order (oldest → index 0, newest → index N-1)
+    float sum_x = 0, sum_y = 0, sum_xx = 0, sum_xy = 0;
+    int base = (history_head - history_count + HISTORY_SIZE) % HISTORY_SIZE;
+
+    for (int i = 0; i < N; i++){
+        // Index of the (history_count - N + i)-th chronological sample
+        int offset = (history_count - N + i);
+        int idx    = (base + offset) % HISTORY_SIZE;
+        float x = (float)i;
+        float y = history[idx] / 10.0f;
+        sum_x  += x;
+        sum_y  += y;
+        sum_xx += x * x;
+        sum_xy += x * y;
+    }
+
+    float denom = (float)N * sum_xx - sum_x * sum_x;
+    if (fabsf(denom) < 0.001f) return -1;
+
+    float slope = ((float)N * sum_xy - sum_x * sum_y) / denom; // °C per sample interval
+
+    if (slope <= 0.01f) return -1; // temperature not rising toward target
+
+    float latest_temp = history[((history_head - 1) % HISTORY_SIZE + HISTORY_SIZE) % HISTORY_SIZE] / 10.0f;
+    float remaining   = target_temperature - latest_temp;
+    if (remaining <= 0.0f) return 0;
+
+    float samples_needed = remaining / slope;
+    return (long)(samples_needed * HISTORY_INTERVAL_S);
+}
+
+int Probe::get_history(int16_t* out, int max_count) const {
+    if (history_count == 0 || max_count <= 0) return 0;
+    int count = (history_count < max_count) ? history_count : max_count;
+    int base  = (history_head - history_count + HISTORY_SIZE) % HISTORY_SIZE;
+
+    for (int i = 0; i < count; i++){
+        int idx = (base + i) % HISTORY_SIZE;
+        out[i]  = history[idx];
+    }
+    return count;
+}
+
+int Probe::get_coarse(int16_t* out, int max_count) const {
+    if (coarse_count == 0 || max_count <= 0) return 0;
+    int count = (coarse_count < max_count) ? coarse_count : max_count;
+    int base  = (coarse_head - coarse_count + COARSE_SIZE) % COARSE_SIZE;
+
+    for (int i = 0; i < count; i++){
+        int idx = (base + i) % COARSE_SIZE;
+        out[i]  = coarse[idx];
+    }
+    return count;
 }

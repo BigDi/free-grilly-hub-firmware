@@ -2,7 +2,6 @@
 
 // Forward declarations
 class GrillConfig;
-class Opengrill;
 class Mqtt;
 class Preferences;
 class JsonUtilities;
@@ -20,7 +19,6 @@ namespace config{
     extern Preferences settings_storage;
     extern GrillConfig config_helper;
     extern Mqtt        mqtt_client;
-    extern Opengrill   opengrill_client;
 
     // Grill settings
     extern String grill_name;
@@ -37,14 +35,7 @@ namespace config{
     // Buffers
     extern int json_buffer_size;
     extern int mqtt_buffer_size;
-    extern int opengrill_buffer_size;
 
-    // Opengrill
-    extern String opengrill_topic;
-    extern String opengrill_server;
-    extern int    opengrill_port;
-    extern String opengrill_user;
-    extern String opengrill_password;
 
     // Mqtt
     extern String mqtt_broker;
@@ -52,6 +43,8 @@ namespace config{
     extern String mqtt_topic;
     extern String mqtt_user;
     extern String mqtt_password;
+    extern bool   mqtt_ha_discovery;
+    extern String mqtt_ha_discovery_prefix;
 
     // Json Utilities
     extern JsonUtilities json_handler;
@@ -84,4 +77,22 @@ namespace config{
     extern int screen_timeout_minutes;
     extern int backlight_timeout_minutes;
     extern int backlight_brightness;
+
+    // Power
+    // When true ("max battery"): WiFi modem-sleep, reduced TX power, SoftAP is shut
+    // down once connected to the home network, slower probe polling and a default
+    // display timeout. When false ("always reachable"): radio stays fully awake and
+    // the SoftAP keeps running so the device is reachable at any time.
+    extern bool power_saving;
+
+    // Protective low-battery cutoff thresholds
+    extern int battery_cutoff_percent;
+    extern int battery_cutoff_millivolts;
+
+    // Diagnostics (populated at runtime)
+    extern String last_off_reason;
+    extern String last_reset_reason;
+
+    // mDNS
+    extern String mdns_hostname;
 }

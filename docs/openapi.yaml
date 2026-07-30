@@ -1,11 +1,11 @@
 openapi: '3.1.1'
 info:
   title: Free-Grilly
-  version: '25.3.27'
+  version: '25.6.28'
   description: The local Free-Grilly api
 
 externalDocs:
-  url: https://github.com/epiecs/free-grilly
+  url: https://github.com/BigDi/free-grilly-hub-firmware
   description: Git repository
 
 servers:
@@ -22,6 +22,8 @@ tags:
     description: Detailed probe data and settings
   - name: settings
     description: Settings management
+  - name: alarm
+    description: Alarm status and mute control
   - name: utility
     description: Utility api calls
 
@@ -65,6 +67,26 @@ components:
           type: boolean
           example: true
           description: If the battery is charging
+        battery_millivolts:
+          type: integer
+          example: 3980
+          description: Measured cell voltage in mV (diagnostics; independent of the gauge SoC %)
+        last_off_reason:
+          type: string
+          example: button
+          description: >
+            Why the device last powered off, persisted across the shutdown. One of
+            "button" (2-10 s button press), "low_battery" (protective cutoff),
+            "boot_gate" (woken but the button was not held long enough to confirm power-on),
+            or empty if never recorded. Diagnostics for unexpected self-power-offs.
+        last_reset_reason:
+          type: string
+          example: brownout
+          description: >
+            The ESP32 reset reason at the last boot (esp_reset_reason): e.g. "poweron",
+            "deepsleep", "brownout", "panic", "int_wdt", "task_wdt", "sw", "unknown".
+            An unexpected value (brownout/panic/wdt) after the device recovered on its own
+            explains an apparent self-power-off.
         wifi_connected:
           type: boolean
           example: true
@@ -89,6 +111,18 @@ components:
           enum:
             - celcius
             - fahrenheit
+        alarm_active:
+          type: boolean
+          example: false
+          description: >
+            True when at least one probe has triggered its alarm
+            (reached target temperature or left the allowed temperature range).
+        mdns_hostname:
+          type: string
+          example: free-grilly-a1b2c3d4
+          description: >
+            The mDNS hostname (without .local suffix). The device is reachable
+            at http://<mdns_hostname>.local on the local network.
         probes:
           type: array
           minItems: 8
@@ -130,13 +164,28 @@ components:
               connected:
                 type: boolean
                 description: Is the probe connected
+              alarm:
+                type: boolean
+                example: false
+                description: >
+                  True when this probe has triggered its alarm (temperature reached
+                  target or left the allowed range). Mute via POST /alarm/mute.
+              eta_seconds:
+                type: integer
+                example: 840
+                description: >
+                  Estimated seconds until the target temperature is reached
+                  (linear regression over recent samples). -1 = unknown or
+                  temperature is falling. 0 = target already reached.
             example:
               probe_id: 1
               name: Ambient Probe
               temperature: 23.71832
               minimum_temperature: null
-              target_temperature: 23.71832
+              target_temperature: 90.0
               connected: true
+              alarm: false
+              eta_seconds: 840
 
     Probe:
       type: object
@@ -325,9 +374,18 @@ components:
           default: 5
           minimum: 0
           maximum: 5
-        opengrill_server:
-          type: string
-          example: "opengrill.test.com"
+        power_saving:
+          type: boolean
+          description: >
+            Battery power-saving mode. When true ("max battery"): WiFi modem-sleep
+            (standard, stays reachable), the setup SoftAP is stopped once the home
+            network is joined, and slower probe polling. TX power stays at full and the
+            display is NOT forced off (display timeouts are user-controlled). When false
+            ("always reachable", the default): radio stays fully awake and the SoftAP
+            keeps running.
+          example: false
+          default: false
+
         mqtt_broker:
           type: string
           example: "broker.test.com"
@@ -490,6 +548,134 @@ paths:
                 $ref: '#/components/schemas/Settings'
         '400':
           $ref: '#/components/responses/400'
+
+  /probes/history:
+    get:
+      tags:
+        - probes
+      summary: Temperature history per probe (two-tier)
+      description: >
+        Returns two time-uniform history tiers per probe so clients can show both recent
+        detail and the whole cook (e.g. multi-hour Pulled Pork) without unbounded memory:
+
+          * `history` — fine tier: last ≤180 readings sampled every `interval_seconds`
+            (10 s) → up to 30 minutes of recent detail.
+          * `history_coarse` — coarse tier: last ≤180 readings sampled every
+            `coarse_interval_seconds`. This interval is **adaptive**: it starts at 60 s and
+            doubles whenever the buffer fills (so memory stays fixed while the covered
+            window grows: 3 h → 6 h → 12 h → 24 h → 48 h …). Covers the whole cook.
+
+        Both tiers are time-uniform within themselves. The device has no wall clock — the
+        newest sample of each tier corresponds to ~now; walk backwards in steps of the
+        respective interval to place older samples in time. Values are celsius × 10 (int16,
+        divide by 10.0 for °C). Disconnected probes freeze (no new samples appended).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  interval_seconds:
+                    type: integer
+                    example: 10
+                    description: Seconds between samples in the fine `history` array.
+                  coarse_interval_seconds:
+                    type: integer
+                    example: 60
+                    description: >
+                      Seconds between samples in the `history_coarse` array. Adaptive —
+                      starts at 60 and doubles as the coarse buffer fills. Shared by all
+                      probes (they are sampled in lockstep).
+                  probes:
+                    type: array
+                    minItems: 8
+                    maxItems: 8
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          example: 1
+                        name:
+                          type: string
+                          example: Brisket
+                        history:
+                          type: array
+                          description: Fine tier — celsius × 10 (divide by 10.0 for °C)
+                          items:
+                            type: integer
+                          example: [850, 855, 862, 870, 878, 887]
+                        history_coarse:
+                          type: array
+                          description: Coarse tier (whole cook) — celsius × 10 (divide by 10.0 for °C)
+                          items:
+                            type: integer
+                          example: [210, 405, 612, 770, 812, 845]
+
+  /alarm/mute:
+    post:
+      tags:
+        - alarm
+      summary: Mute active alarm
+      description: >
+        Silences the buzzer and clears the alarm banner until the next alarm event.
+        Has no effect if no alarm is currently active.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+    options:
+      tags:
+        - alarm
+      summary: CORS pre-flight for alarm/mute
+      responses:
+        '200':
+          description: OK
+
+  /info:
+    get:
+      tags:
+        - utility
+      summary: Device identity and capabilities
+      description: >
+        Lightweight endpoint for app discovery confirmation and feature detection.
+        Check the `capabilities` array before using features added in newer firmware.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid:
+                    type: string
+                    format: uuid
+                    example: a1b2c3d4-e5f6-7890-ab12-cd3456ef7890
+                  name:
+                    type: string
+                    example: My BBQ
+                  firmware:
+                    type: string
+                    example: 25.06.28
+                  mdns_hostname:
+                    type: string
+                    example: free-grilly-a1b2c3d4
+                    description: Hostname without .local suffix
+                  capabilities:
+                    type: array
+                    items:
+                      type: string
+                    example: ["history", "alarm_mute", "eta", "power_saving"]
 
   /wifiscan:
     get:

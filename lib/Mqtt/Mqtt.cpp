@@ -20,8 +20,6 @@ void Mqtt::setup(String mqtt_broker, int mqtt_port){
     String topic_prefix          = config::mqtt_topic + "/" + config::grill_uuid;
 
     Mqtt::pub_topic_grill        = topic_prefix + "/grill" ;
-    Mqtt::pub_topic_settings     = topic_prefix + "/settings";
-    Mqtt::pub_topic_probes       = topic_prefix + "/probes";
 
     Mqtt::sub_topic_settings     = topic_prefix + "/config/settings";
     Mqtt::sub_topic_probes       = topic_prefix + "/config/probes";
@@ -39,15 +37,6 @@ void Mqtt::publish_grill(){
     Mqtt::publish(Mqtt::pub_topic_grill.c_str(), mqtt_json_buffer);
 }
 
-void Mqtt::publish_probes(){
-    config::json_handler.load_json_probes(mqtt_json_buffer);
-    Mqtt::publish(Mqtt::pub_topic_probes.c_str(), mqtt_json_buffer, true);
-}
-
-void Mqtt::publish_settings(){
-    config::json_handler.load_json_settings(mqtt_json_buffer);
-    Mqtt::publish(Mqtt::pub_topic_settings.c_str(), mqtt_json_buffer, true);
-}
 
 void Mqtt::receive_callback(char* topic, byte* payload, unsigned int length){
 
@@ -122,10 +111,88 @@ bool Mqtt::reconnect(){
         Mqtt::subscribe(Mqtt::sub_topic_settings.c_str());
         Mqtt::subscribe(Mqtt::sub_topic_probes.c_str());
 
+        Mqtt::publish_ha_discovery();
+
         Mqtt::publish_grill();
-        Mqtt::publish_probes();
-        Mqtt::publish_settings();
     }
 
     return true;
+}
+
+void Mqtt::publish_ha_discovery(){
+    if(!config::mqtt_ha_discovery) return;
+
+    String base_topic = config::mqtt_ha_discovery_prefix + "/sensor/free_grilly_" + config::grill_uuid;
+    String device_name = config::grill_name.length() > 0 ? config::grill_name : "Free-Grilly";
+
+    // Probes
+    for(int i = 1; i <= 8; i++){
+        JsonDocument doc;
+        doc["name"] = "Probe " + String(i);
+        doc["unique_id"] = "free_grilly_" + config::grill_uuid + "_probe" + String(i);
+        doc["state_topic"] = Mqtt::pub_topic_grill;
+        doc["value_template"] = "{{ value_json.probes[" + String(i - 1) + "].temperature }}";
+        doc["unit_of_measurement"] = (config::temperature_unit == "celcius") ? "°C" : "°F";
+        doc["device_class"] = "temperature";
+        doc["state_class"] = "measurement";
+        
+        JsonObject device = doc["device"].to<JsonObject>();
+        device["identifiers"] = config::grill_uuid;
+        device["name"] = device_name;
+        device["manufacturer"] = "Free-Grilly";
+        device["model"] = "Free-Grilly";
+        device["sw_version"] = config::grill_firmware_version;
+
+        String topic = base_topic + "_probe" + String(i) + "/config";
+        serializeJson(doc, mqtt_json_buffer, config::json_buffer_size);
+        Mqtt::publish(topic.c_str(), mqtt_json_buffer, true);
+    }
+
+    // Battery
+    {
+        JsonDocument doc;
+        doc["name"] = "Battery";
+        doc["unique_id"] = "free_grilly_" + config::grill_uuid + "_battery";
+        doc["state_topic"] = Mqtt::pub_topic_grill;
+        doc["value_template"] = "{{ value_json.battery_percentage }}";
+        doc["unit_of_measurement"] = "%";
+        doc["device_class"] = "battery";
+        doc["state_class"] = "measurement";
+        doc["entity_category"] = "diagnostic";
+        
+        JsonObject device = doc["device"].to<JsonObject>();
+        device["identifiers"] = config::grill_uuid;
+        device["name"] = device_name;
+        device["manufacturer"] = "Free-Grilly";
+        device["model"] = "Free-Grilly";
+        device["sw_version"] = config::grill_firmware_version;
+
+        String topic = base_topic + "_battery/config";
+        serializeJson(doc, mqtt_json_buffer, config::json_buffer_size);
+        Mqtt::publish(topic.c_str(), mqtt_json_buffer, true);
+    }
+    
+    // WiFi Signal
+    {
+        JsonDocument doc;
+        doc["name"] = "WiFi Signal";
+        doc["unique_id"] = "free_grilly_" + config::grill_uuid + "_wifi_signal";
+        doc["state_topic"] = Mqtt::pub_topic_grill;
+        doc["value_template"] = "{{ value_json.wifi_signal }}";
+        doc["unit_of_measurement"] = "dBm";
+        doc["device_class"] = "signal_strength";
+        doc["state_class"] = "measurement";
+        doc["entity_category"] = "diagnostic";
+        
+        JsonObject device = doc["device"].to<JsonObject>();
+        device["identifiers"] = config::grill_uuid;
+        device["name"] = device_name;
+        device["manufacturer"] = "Free-Grilly";
+        device["model"] = "Free-Grilly";
+        device["sw_version"] = config::grill_firmware_version;
+
+        String topic = base_topic + "_wifi_signal/config";
+        serializeJson(doc, mqtt_json_buffer, config::json_buffer_size);
+        Mqtt::publish(topic.c_str(), mqtt_json_buffer, true);
+    }
 }

@@ -279,15 +279,7 @@
         </div>
 
 
-        <div class="row mt-4">
-            <h5>Opengrill</h5>
-        </div>
-        <div class="row mt-2">
-            <label for="opengrill_server" class="col-sm-2 col-form-label">Opengrill server</label>
-            <div class="col-sm-10">
-                <input type="text" class="form-control" id="opengrill_server">
-            </div>
-        </div>
+
 
         <div class="row mt-4">
             <h5>MQTT</h5>
@@ -334,6 +326,20 @@
                 <input type="text" class="form-control" id="mqtt_password">
             </div>
         </div>
+        <div class="row mt-2">
+            <label for="mqtt_ha_discovery" class="col-sm-2 col-form-label">HA Auto-Discovery</label>
+            <div class="col-sm-10">
+                <div class="form-check form-switch mt-2">
+                    <input id="mqtt_ha_discovery" class="form-check-input" type="checkbox">
+                </div>
+            </div>
+        </div>
+        <div class="row mt-2">
+            <label for="mqtt_ha_discovery_prefix" class="col-sm-2 col-form-label">HA Discovery Prefix</label>
+            <div class="col-sm-10">
+                <input type="text" class="form-control" id="mqtt_ha_discovery_prefix">
+            </div>
+        </div>
 
         <div class="row mt-4">
             <div class="col">
@@ -347,8 +353,7 @@
     <script src="bootstrap.min.js" type="text/javascript"></script>
     <script type="text/javascript">
 
-        //Only used during tests, the real implementation uses relative urls
-        const base_url = "http://10.30.10.235";
+        const base_url = window.location.origin;
 
         e_grill_name                = document.getElementById("grill_name");
 
@@ -378,13 +383,14 @@
         e_local_ap_subnet           = document.getElementById("local_ap_subnet");
         e_local_ap_gateway          = document.getElementById("local_ap_gateway");
 
-        e_opengrill_server          = document.getElementById("opengrill_server");
 
         e_mqtt_broker               = document.getElementById("mqtt_broker");
         e_mqtt_port                 = document.getElementById("mqtt_port");
         e_mqtt_topic                = document.getElementById("mqtt_topic");
         e_mqtt_user                 = document.getElementById("mqtt_user");
         e_mqtt_password             = document.getElementById("mqtt_password");
+        e_mqtt_ha_discovery         = document.getElementById("mqtt_ha_discovery");
+        e_mqtt_ha_discovery_prefix  = document.getElementById("mqtt_ha_discovery_prefix");
 
         e_save_settings             = document.getElementById("save_settings");
         e_wifi_scan                 = document.getElementById("wifi_scan");
@@ -429,13 +435,14 @@
                 e_local_ap_subnet.value           = data['local_ap_subnet'];
                 e_local_ap_gateway.value          = data['local_ap_gateway'];
 
-                e_opengrill_server.value          = data['opengrill_server'];
 
                 e_mqtt_broker.value               = data['mqtt_broker'];
                 e_mqtt_port.value                 = data['mqtt_port'];
                 e_mqtt_topic.value                = data['mqtt_topic'];
                 e_mqtt_user.value                 = data['mqtt_user'];
                 e_mqtt_password.value             = data['mqtt_password'];
+                e_mqtt_ha_discovery.checked       = data['mqtt_ha_discovery'];
+                e_mqtt_ha_discovery_prefix.value  = data['mqtt_ha_discovery_prefix'];
 
                 // Allow saving/scan once data is loaded
                 e_save_settings.disabled = false;
@@ -516,13 +523,14 @@
                 post_data["local_ap_subnet"]           = e_local_ap_subnet.value;
                 post_data["local_ap_gateway"]          = e_local_ap_gateway.value;
 
-                post_data["opengrill_server"]          = e_opengrill_server.value;
 
                 post_data["mqtt_broker"]               = e_mqtt_broker.value;
                 post_data["mqtt_port"]                 = e_mqtt_port.value;
                 post_data["mqtt_topic"]                = e_mqtt_topic.value;
                 post_data["mqtt_user"]                 = e_mqtt_user.value;
                 post_data["mqtt_password"]             = e_mqtt_password.value;
+                post_data["mqtt_ha_discovery"]         = e_mqtt_ha_discovery.checked;
+                post_data["mqtt_ha_discovery_prefix"]  = e_mqtt_ha_discovery_prefix.value;
 
                 console.log(post_data)
 
