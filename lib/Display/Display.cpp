@@ -52,6 +52,7 @@ disp::disp() {}
 
 bool disp::init(void){
     screen.begin();
+    screen.enableUTF8Print();
     screen.setContrast(22);
     screen.setFontMode(1);
     screen.setBitmapMode(1);
@@ -204,7 +205,7 @@ bool disp::display_update(void) {
             current_screen_page = 0;
             draw_screen_temp();
         } else {
-            screen.setFont(u8g2_font_4x6_tr);
+            screen.setFont(u8g2_font_4x6_tf);
             screen.drawStr(2, 6, "Details");
             draw_screen_details(connectedProbeInfo.second[current_screen_page-1]);
         }
@@ -221,14 +222,14 @@ bool disp::draw_screen_temp(void){
     // ***********************************
     // * Temp unit Elements
     // ***********************************
-    screen.setFont(u8g2_font_4x6_tr);
+    screen.setFont(u8g2_font_4x6_tf);
     if (config::temperature_unit == "celcius"){screen.drawXBMP(2, 1, 3, 3, degrees); screen.drawUTF8(6, 6, "C");}
     else                                      {screen.drawXBMP(2, 1, 3, 3, degrees); screen.drawUTF8(6, 6, "F");}
 
     std::pair<int, std::vector<int>> connectedProbeInfo = get_connected_probes();
     switch (connectedProbeInfo.first) {
     case 0:
-        screen.setFont(u8g2_font_profont15_tr);
+        screen.setFont(u8g2_font_profont15_tf);
         screen.drawLine(31, 20, 96, 20);
         screen.drawStr(36, 47, "Detected");
         screen.drawStr(33, 33, "No probes");
@@ -255,7 +256,7 @@ bool disp::draw_screen_temp(void){
             if(i == 1) { y_offset = 45;}
 
             // probe name
-            screen.setFont(u8g2_font_profont10_tr); 
+            screen.setFont(u8g2_font_profont10_tf); 
             screen.drawStr(2, y_offset, "P :");
             screen.setCursor(7, y_offset); screen.print(connectedProbeInfo.second[i]);
             screen.setCursor(18, y_offset); screen.print(current_active_name);
@@ -265,11 +266,11 @@ bool disp::draw_screen_temp(void){
             //screen.drawStr(102, y_offset, "00:00");
 
             // probe temp 
-            screen.setFont(u8g2_font_profont22_tr); 
+            screen.setFont(u8g2_font_profont22_tf); 
             screen.setCursor(2, y_offset+18); screen.printf("%.1f", current_active_temp); 
 
             // progress status
-            screen.setFont(u8g2_font_profont11_tr);
+            screen.setFont(u8g2_font_profont11_tf);
             if (current_minimum_temp <= 0 and current_target_temp > 0 and current_active_temp > current_target_temp){
                 screen.drawStr(125-screen.getStrWidth("READY"), y_offset+17, "READY");
                 screen.setDrawColor(2);
@@ -315,7 +316,7 @@ bool disp::draw_screen_temp(void){
                 
                 
                 // progress status
-                screen.setFont(u8g2_font_profont10_tr); 
+                screen.setFont(u8g2_font_profont10_tf); 
                 screen.drawStr(x_offset, y_offset, "P :");
                 screen.setCursor(x_offset + 5, y_offset); screen.print(connectedProbeInfo.second[i]);
 
@@ -346,13 +347,13 @@ bool disp::draw_screen_temp(void){
                 
                 
                 // probe temp 
-                screen.setFont(u8g2_font_profont22_tr); 
+                screen.setFont(u8g2_font_profont22_tf); 
                 screen.setCursor(x_offset, y_offset+18); screen.printf("%.1f", current_active_temp); 
             }        
         }
         else {
                      // Probe numbers
-        screen.setFont(u8g2_font_5x8_tr);
+        screen.setFont(u8g2_font_5x8_tf);
         screen.drawStr(2, 20, "1:");
         screen.drawStr(2, 33, "2:");
         screen.drawStr(2, 46, "3:");
@@ -364,7 +365,7 @@ bool disp::draw_screen_temp(void){
         screen.drawStr(67, 59, "8:");
 
         // Probe values
-        screen.setFont(u8g2_font_profont12_tr);
+        screen.setFont(u8g2_font_profont12_tf);
         screen.setCursor(15, 21); screen.print(grill::probe_1.celcius);
         screen.setCursor(15, 34); screen.print(grill::probe_2.celcius);
         screen.setCursor(15, 47); screen.print(grill::probe_3.celcius);
@@ -402,7 +403,7 @@ bool disp::draw_screen_details(int connectedProbe){
     bool probe_alarm = get_alarm(connectedProbe);
 
     // probe name
-    screen.setFont(u8g2_font_profont12_tr);
+    screen.setFont(u8g2_font_profont12_tf);
     if (probe_alarm && is_alarm_flash) {
         screen.setDrawColor(2);
         screen.drawBox(0, 12, 128, 9);
@@ -413,11 +414,11 @@ bool disp::draw_screen_details(int connectedProbe){
     screen.setCursor(22, 20); screen.print(current_active_name);
 
     // probe temp
-    screen.setFont(u8g2_font_profont29_tr);
+    screen.setFont(u8g2_font_profont29_tf);
     screen.setCursor(3, 42); screen.printf("%.1f", current_active_temp);
 
     // status text: elapsed time on line 1
-    screen.setFont(u8g2_font_profont10_tr);
+    screen.setFont(u8g2_font_profont10_tf);
     screen.setCursor(3, 53); screen.printf(current_elapsed_time.c_str());
 
     String doneness = get_doneness(connectedProbe);
@@ -462,10 +463,10 @@ bool disp::draw_screen_details(int connectedProbe){
 }
 
 bool disp::draw_screen_info(void){
-    screen.setFont(u8g2_font_4x6_tr);
+    screen.setFont(u8g2_font_4x6_tf);
     screen.drawStr(2, 6, "Info");
 
-    screen.setFont(u8g2_font_4x6_tr);
+    screen.setFont(u8g2_font_4x6_tf);
     // Grill info
     screen.drawStr(10, 15, "NAME:");
     screen.setCursor(33, 15); screen.print(config::grill_name);
@@ -510,11 +511,11 @@ bool disp::draw_progress_range(int current_minimum_temp, int current_target_temp
     screen.drawLine(x_Loc - 1, 21, x_Loc - 3, 21);
     int target_offset = 0;
     if (current_target_temp > 99) {target_offset = 4;}
-    screen.setFont(u8g2_font_4x6_tr); screen.setCursor(x_Loc - 11 - target_offset, 24); screen.print(current_target_temp);
+    screen.setFont(u8g2_font_4x6_tf); screen.setCursor(x_Loc - 11 - target_offset, 24); screen.print(current_target_temp);
     screen.drawLine(x_Loc - 1, 41, x_Loc - 3, 41);
     target_offset = 0;
     if (current_minimum_temp > 99) {target_offset = 4;}
-    screen.setFont(u8g2_font_4x6_tr); screen.setCursor(x_Loc - 11 - target_offset, 44); screen.print(current_minimum_temp);
+    screen.setFont(u8g2_font_4x6_tf); screen.setCursor(x_Loc - 11 - target_offset, 44); screen.print(current_minimum_temp);
 
     int range_offset = 20+(20*((current_active_temp-current_minimum_temp)/(current_target_temp-current_minimum_temp)));
     if (range_offset > 50) {range_offset = 50;} if (range_offset < 1) {range_offset = 0;}
@@ -529,7 +530,7 @@ bool disp::draw_progress_target(int current_minimum_temp, int current_target_tem
         screen.drawLine(x_Loc - 1, 21, x_Loc - 3, 21);
         int target_offset = 0;
         if (current_target_temp > 99) {target_offset = 4;}
-        screen.setFont(u8g2_font_4x6_tr); screen.setCursor(x_Loc - 11 - target_offset, 24); screen.print(current_target_temp);
+        screen.setFont(u8g2_font_4x6_tf); screen.setCursor(x_Loc - 11 - target_offset, 24); screen.print(current_target_temp);
 
         int range_offset = 40*(current_active_temp/current_target_temp);
         if (range_offset > 50) {range_offset = 50;}
