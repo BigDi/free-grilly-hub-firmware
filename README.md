@@ -5,8 +5,7 @@
 **Reviving your Grilleye Max thermometer with this community-driven firmware!**
 
 ---
-
-<img width="823" height="564" alt="image" src="https://github.com/user-attachments/assets/9a72935c-6b91-450a-b318-8b493ba91b6c" />
+<img width="648" height="480" alt="grafik" src="https://github.com/user-attachments/assets/b833ad02-09c8-4de3-a5c0-024714094d12" />
 
 ---
 
