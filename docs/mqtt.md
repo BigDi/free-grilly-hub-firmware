@@ -1,58 +1,53 @@
-# MQTT
+# MQTT & Home Assistant Auto Discovery
 
-Free-Grilly also supports sending and receiving data via a mqtt broker.
+Free-Grilly Hub Firmware supports extensive communication via MQTT. It allows you to both send and receive data locally without relying on any cloud services, making it perfectly suited for Smart Home environments.
 
-You can set your prefix, mqtt broker and port in the settings. The default prefix is **`free-grilly`**
+You can configure your MQTT broker settings directly in the web interface (under **Settings**). 
 
-The data being sent and received is in the json format. This is the same data that is sent and received by the rest api. For a in depth spec you can reference the [openapi](./openapi.yaml) file.
+## Home Assistant Auto Discovery
 
-## Topics
+One of the key features of this fork is **Home Assistant Auto Discovery**. If you use Home Assistant and have MQTT enabled, you no longer need to manually write YAML configurations for your probes or device settings!
 
-The following topics are provided:
+1. In the Free-Grilly web interface, go to **Settings**.
+2. Enter your MQTT Broker details.
+3. Check the **Enable HA Discovery** box.
+4. Save your settings.
 
-The default prefix is `free-grilly` and the uuid is in the format of a UUIDv4 generated on first boot.
+Once connected, Free-Grilly will automatically publish discovery payloads to the `homeassistant/` topic (configurable in settings). Home Assistant will instantly recognize the Grilleye device and populate it with sensors for:
+- Current temperatures (Probes 1 to 8)
+- Target temperatures 
+- Device status (Battery level, Wi-Fi signal, IP address)
 
-- Publishing
-    - `<prefix>/<uuid>/grill`
-    - `<prefix>/<uuid>/probes`
-    - `<prefix>/<uuid>/settings`
-- Subscribing
-    - `<prefix>/<uuid>/config/probes`
-    - `<prefix>/<uuid>/config/settings`
+## Raw MQTT Topics
 
-A full example looks like `free-grilly/43c62ed2-4dc0-41a5-8f71-16db60155739/grill`.
+If you are using a different Smart Home system (like openHAB or ioBroker) or want to integrate with the Free-Grilly Hub Dashboard manually, you can use the raw topics.
 
-The `grill` topic is sent every second. The `probes` and `settings` topic is only used if you change your probe or your grill settings on free-grilly.
+The data being sent and received is in JSON format (matching the REST API). The default base topic prefix is **`free-grilly`**.
 
-When publishing to the `probes` and `settings` topic the messages will have their **retain** flag set to true. That way the latest known settings are always available for whoever subscribes.
+The structure uses your device's unique identifier (UUID) generated on first boot.
 
-For the topics that Free-Grilly is subscribed to (`/config/probes` and `/config/settings`), Free-Grilly takes into account that there might be a message with the retain flag set. So after reading the message Free-Grilly will also publish a new message with retain set to true and a 0 byte payload to clear the existing message.
+### Publishing (Telemetry sent BY the grill)
+- `<prefix>/<uuid>/grill` (Status like battery, uptime, etc. Sent periodically.)
+- `<prefix>/<uuid>/probes` (Probe temperatures and names. Sent on changes or periodically.)
+- `<prefix>/<uuid>/settings` (Device settings. Sent on changes.)
 
+*Example: `free-grilly/43c62ed2-4dc0-41a5-8f71-16db60155739/grill`*
+
+### Subscribing (Commands sent TO the grill)
+- `<prefix>/<uuid>/config/probes`
+- `<prefix>/<uuid>/config/settings`
+
+When you publish a command to `/config/probes` or `/config/settings`, Free-Grilly will apply the changes and then publish a new message with a 0-byte payload to the same topic (clearing the retained message so it doesn't get processed again on reboot).
 
 ## Testing your MQTT connection
 
-Mqtt is basically fire and forget. Free-grilly will send mqtt data to whatever broker you have provided. If that broker exists, or is even listening is not something that Free-grilly cares about. This is just the nature for how mqtt works (unless you set specific qos flags).
+MQTT is basically "fire and forget." Free-Grilly will send data to the broker you provide, but if the broker isn't listening, you won't see an error.
 
-This makes mqtt sometimes a bit difficult to debug. An easy way to test your mqtt settings is by using one of the free mqtt brokers and a test client.
+To debug your MQTT flow:
+1. Use an MQTT client like **MQTT Explorer** (available for Windows, Mac, Linux).
+2. Connect it to your broker (e.g., your Home Assistant IP).
+3. Subscribe to `#` (wildcard) or `free-grilly/#`.
+4. You should see the device UUID appear and JSON payloads updating as temperatures change.
 
-A free to use tool is the [mqtt.cool testclient](https://testclient-cloud.mqtt.cool).
-
-![mqtt.cool client start page](screenshots/mqtt_client_start.png "mqtt.cool client start page")
-
-Click on connect and you will see a dashboard waiting to be configured:
-
-![mqtt.cool client dashboard page](screenshots/mqtt_client_dashboard.png "mqtt.cool client dashboard page")
-
-In this example we are connected to the mqtt.cool broker: `broker.mqtt.cool`.
-
-First we have to configure our free-grilly. Open your free-grilly and go to the settings page and scroll down to the mqtt section. Here you can fill in the broker `broker.mqtt.cool`. **Don't forget to save your settings.**
-
-
-![free grilly mqtt settings](screenshots/free_grilly_mqtt_settings.png "free grilly mqtt settings")
-
-As you can see the topics are automatically generated for you. For now just copy the wildcard topic (the one ending in #). When using Mqtt you can use `#` as a wildcard character and this will give you all matches. In this case the grill, probes and settings topic.
-
-Now go back to the mqtt.cool dashboard, fill in. the wildcard topic and click subscribe. You will now start to see mqtt messages coming in:
-
-
-![mqtt client messages](screenshots/mqtt_client_messages.png "mqtt client messages")
+![MQTT Explorer or HA Dashboard](screenshots/mqtt_client_dashboard.png "MQTT Client Dashboard")
+*(Replace this screenshot with your own MQTT Explorer or Home Assistant view!)*
