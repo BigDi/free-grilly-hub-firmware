@@ -49,6 +49,8 @@ void JsonUtilities::load_json_status(char *buffer){
         obj["connected"]           = p.connected;
         obj["alarm"]               = p.alarm;
         obj["eta_seconds"]         = p.seconds_to_target(); // -1 = unknown
+        obj["eta"]                 = p.seconds_to_target();
+        obj["doneness"]            = p.doneness_state;
         obj["probe_type"]          = p.type;
         obj["type"]                = p.type; // Android app compat alias
         obj["reference_kohm"]      = p.reference_kohm;
@@ -217,6 +219,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_0["reference_kohm"] = grill::probe_1.reference_kohm;
     doc_0["reference_celcius"] = grill::probe_1.reference_celcius;
     doc_0["reference_beta"] = grill::probe_1.reference_beta;
+    doc_0["eta"] = grill::probe_1.seconds_to_target();
+    doc_0["doneness"] = grill::probe_1.doneness_state;
 
     JsonObject doc_1 = jsondoc.add<JsonObject>();
     doc_1["probe_id"] = 2; doc_1["id"] = 2;
@@ -229,6 +233,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_1["reference_kohm"] = grill::probe_2.reference_kohm;
     doc_1["reference_celcius"] = grill::probe_2.reference_celcius;
     doc_1["reference_beta"] = grill::probe_2.reference_beta;
+    doc_1["eta"] = grill::probe_2.seconds_to_target();
+    doc_1["doneness"] = grill::probe_2.doneness_state;
 
     JsonObject doc_2 = jsondoc.add<JsonObject>();
     doc_2["probe_id"] = 3; doc_2["id"] = 3;
@@ -241,6 +247,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_2["reference_kohm"] = grill::probe_3.reference_kohm;
     doc_2["reference_celcius"] = grill::probe_3.reference_celcius;
     doc_2["reference_beta"] = grill::probe_3.reference_beta;
+    doc_2["eta"] = grill::probe_3.seconds_to_target();
+    doc_2["doneness"] = grill::probe_3.doneness_state;
 
     JsonObject doc_3 = jsondoc.add<JsonObject>();
     doc_3["probe_id"] = 4; doc_3["id"] = 4;
@@ -253,6 +261,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_3["reference_kohm"] = grill::probe_4.reference_kohm;
     doc_3["reference_celcius"] = grill::probe_4.reference_celcius;
     doc_3["reference_beta"] = grill::probe_4.reference_beta;
+    doc_3["eta"] = grill::probe_4.seconds_to_target();
+    doc_3["doneness"] = grill::probe_4.doneness_state;
 
     JsonObject doc_4 = jsondoc.add<JsonObject>();
     doc_4["probe_id"] = 5; doc_4["id"] = 5;
@@ -265,6 +275,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_4["reference_kohm"] = grill::probe_5.reference_kohm;
     doc_4["reference_celcius"] = grill::probe_5.reference_celcius;
     doc_4["reference_beta"] = grill::probe_5.reference_beta;
+    doc_4["eta"] = grill::probe_5.seconds_to_target();
+    doc_4["doneness"] = grill::probe_5.doneness_state;
 
     JsonObject doc_5 = jsondoc.add<JsonObject>();
     doc_5["probe_id"] = 6; doc_5["id"] = 6;
@@ -277,6 +289,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_5["reference_kohm"] = grill::probe_6.reference_kohm;
     doc_5["reference_celcius"] = grill::probe_6.reference_celcius;
     doc_5["reference_beta"] = grill::probe_6.reference_beta;
+    doc_5["eta"] = grill::probe_6.seconds_to_target();
+    doc_5["doneness"] = grill::probe_6.doneness_state;
 
     JsonObject doc_6 = jsondoc.add<JsonObject>();
     doc_6["probe_id"] = 7; doc_6["id"] = 7;
@@ -289,6 +303,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_6["reference_kohm"] = grill::probe_7.reference_kohm;
     doc_6["reference_celcius"] = grill::probe_7.reference_celcius;
     doc_6["reference_beta"] = grill::probe_7.reference_beta;
+    doc_6["eta"] = grill::probe_7.seconds_to_target();
+    doc_6["doneness"] = grill::probe_7.doneness_state;
 
     JsonObject doc_7 = jsondoc.add<JsonObject>();
     doc_7["probe_id"] = 8; doc_7["id"] = 8;
@@ -301,6 +317,8 @@ void JsonUtilities::load_json_probes(char* buffer){
     doc_7["reference_kohm"] = grill::probe_8.reference_kohm;
     doc_7["reference_celcius"] = grill::probe_8.reference_celcius;
     doc_7["reference_beta"] = grill::probe_8.reference_beta;
+    doc_7["eta"] = grill::probe_8.seconds_to_target();
+    doc_7["doneness"] = grill::probe_8.doneness_state;
 
     jsondoc.shrinkToFit();
     serializeJson(jsondoc, buffer, config::json_buffer_size);
