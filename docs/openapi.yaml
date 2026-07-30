@@ -244,6 +244,14 @@ components:
           type: boolean
           description: Is the probe connected
           readOnly: true
+        doneness:
+          type: string
+          description: The doneness text (e.g. Medium Rare) set by external apps.
+          example: Medium Rare
+        eta:
+          type: integer
+          description: The estimated time in seconds until the target temperature is reached.
+          example: 840
         probe_type:
           type: string
           description: >
