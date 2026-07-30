@@ -1,7 +1,7 @@
 openapi: '3.1.1'
 info:
   title: Free-Grilly
-  version: '25.6.28'
+  version: '26.07.30'
   description: The local Free-Grilly api
 
 externalDocs:
@@ -401,6 +401,14 @@ components:
         mqtt_password:
           type: string
           example: ""
+        mqtt_ha_discovery:
+          type: boolean
+          example: true
+          description: Enable Home Assistant auto discovery
+        mqtt_ha_discovery_prefix:
+          type: string
+          example: "homeassistant"
+          description: The prefix for Home Assistant auto discovery
         wifi_ssid:
           type: string
           example: my-home-wifi
