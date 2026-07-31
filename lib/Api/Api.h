@@ -15,6 +15,9 @@ void cors_api_settings();
 void post_api_alarm_mute();
 void cors_api_alarm_mute();
 
+void post_api_display();
+void cors_api_display();
+
 void get_api_info();
 
 void get_api_wifiscan();

@@ -10,6 +10,7 @@
 #include "Grill.h"
 #include "JsonUtilities.h"
 #include "Mqtt.h"
+#include "Display.h"
 
 // Set this to config::json_buffer_size, cant do this dynamically
 char mqtt_json_buffer[3000];
@@ -23,6 +24,7 @@ void Mqtt::setup(String mqtt_broker, int mqtt_port){
 
     Mqtt::sub_topic_settings     = topic_prefix + "/config/settings";
     Mqtt::sub_topic_probes       = topic_prefix + "/config/probes";
+    Mqtt::sub_topic_display      = topic_prefix + "/config/display";
 
     Mqtt::setServer(mqtt_broker.c_str(), mqtt_port);
     Mqtt::setBufferSize(config::mqtt_buffer_size);
@@ -65,6 +67,17 @@ void Mqtt::receive_callback(char* topic, byte* payload, unsigned int length){
         Mqtt::unsubscribe(Mqtt::sub_topic_settings.c_str());
         Mqtt::publish(Mqtt::sub_topic_settings.c_str(), nullptr, 0, true);
         Mqtt::subscribe(Mqtt::sub_topic_settings.c_str());
+    }
+
+    if (String(topic) == Mqtt::sub_topic_display){
+        String payload_str = String(mqtt_json_buffer);
+        payload_str.toLowerCase();
+        
+        if (payload_str.indexOf("on") >= 0 && !display.is_screen_on) display.toggle_screen();
+        else if (payload_str.indexOf("off") >= 0 && display.is_screen_on) display.toggle_screen();
+        else if (payload_str.indexOf("toggle") >= 0) display.toggle_screen();
+        
+        Mqtt::publish(Mqtt::sub_topic_display.c_str(), nullptr, 0, true);
     }
 }
 
@@ -110,6 +123,7 @@ bool Mqtt::reconnect(){
 
         Mqtt::subscribe(Mqtt::sub_topic_settings.c_str());
         Mqtt::subscribe(Mqtt::sub_topic_probes.c_str());
+        Mqtt::subscribe(Mqtt::sub_topic_display.c_str());
 
         Mqtt::publish_ha_discovery();
 

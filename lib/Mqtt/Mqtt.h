@@ -13,6 +13,7 @@ private:
     // topics to subscribe to
     String sub_topic_settings       = "";
     String sub_topic_probes         = "";
+    String sub_topic_display        = "";
 
 public:
     

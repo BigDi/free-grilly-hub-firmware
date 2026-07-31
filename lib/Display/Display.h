@@ -33,6 +33,11 @@ public:
     */
    bool show_settings_page(void);
 
+    /**
+    *	@brief Toggles the screen on and off
+    */
+    void toggle_screen(void);
+    bool is_screen_on = true;
 
 
 private:

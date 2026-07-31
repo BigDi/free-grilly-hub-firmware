@@ -418,6 +418,10 @@ void task_powerbutton(void* pvParameters) {
     bool buzzed_medium     = false;
     bool buzzed_long       = false;
 
+    bool pending_short_press = false;
+    unsigned long millis_last_release = 0;
+    int double_click_time  = 400; // ms to wait for a second click
+
     if(button_is_low()){
         millis_button_start = millis();
     }
@@ -426,6 +430,16 @@ void task_powerbutton(void* pvParameters) {
         // Single debounced read per iteration (avoids the pin being sampled inconsistently
         // three times within one loop, and rejects short electrical glitches).
         bool is_low = button_is_low();
+
+        // Check for pending short press timeout
+        if (pending_short_press && !is_low && (millis() - millis_last_release > double_click_time)) {
+            pending_short_press = false;
+            Serial.println("Single click detected");
+            // Interrupts all running beeps
+            config::alarm_mute = true;
+            grill::buzzer.beep(1, 100);
+            display.switch_page();
+        }
 
         if(is_low && not button_pressed) {
             // Initialize millis counter
@@ -461,15 +475,20 @@ void task_powerbutton(void* pvParameters) {
             // Serial.println(millis_pressed);
 
             if(millis_pressed < short_press_time) {
-                Serial.println("Button pressed for less than 1 second");
-
-                // Interrupts all running beeps
-                config::alarm_mute = true;
-                grill::buzzer.beep(1, 100);
-
-                display.switch_page();
+                if (pending_short_press) {
+                    // Double click detected
+                    pending_short_press = false;
+                    Serial.println("Double click detected");
+                    grill::buzzer.beep(2, 50); // Beep twice quickly
+                    display.toggle_screen();
+                } else {
+                    // First short press, wait for potential double click
+                    pending_short_press = true;
+                    millis_last_release = millis();
+                }
             }
             else if (millis_pressed < medium_press_time) {
+                pending_short_press = false;
                 Serial.println("Button pressed 1-3 seconds");
                 display.show_settings_page();
             }

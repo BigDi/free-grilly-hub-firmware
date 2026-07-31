@@ -61,6 +61,13 @@ bool disp::init(void){
 }
 
 bool disp::switch_page(void){
+    if (!is_screen_on) {
+        screen_background_pwr(ENABLE);
+        screen_pwr(ENABLE);
+        display_update();
+        return true;
+    }
+
     std::pair<int, std::vector<int>> connectedProbeInfo = get_connected_probes();
         
 
@@ -98,12 +105,24 @@ bool disp::screen_pwr(status_type type){
 	case ENABLE:
         screen.setPowerSave(ENABLE);
         millis_screen_timeout = millis();
+        is_screen_on = true;
         break;
     case DISABLE:
         screen.setPowerSave(DISABLE);
+        is_screen_on = false;
         break;
     }
     return true;
+}
+
+void disp::toggle_screen(void) {
+    if (is_screen_on) {
+        screen_background_pwr(DISABLE);
+        screen_pwr(DISABLE);
+    } else {
+        screen_background_pwr(ENABLE);
+        screen_pwr(ENABLE);
+    }
 }
 
 

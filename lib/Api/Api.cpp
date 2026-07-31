@@ -11,6 +11,7 @@
 #include "Grill.h"
 #include "JsonUtilities.h"
 #include "Web.h"
+#include "Display.h"
 
 // Set this to config::json_buffer_size, cant do this dynamically
 char api_json_buffer[3000];
@@ -39,6 +40,9 @@ void setup_api_routes()
 
     web::webserver.on("/api/alarm/mute",      HTTP_POST,    post_api_alarm_mute);
     web::webserver.on("/api/alarm/mute",      HTTP_OPTIONS, cors_api_alarm_mute);
+
+    web::webserver.on("/api/display",         HTTP_POST,    post_api_display);
+    web::webserver.on("/api/display",         HTTP_OPTIONS, cors_api_display);
 
     web::webserver.on("/api/info",            HTTP_GET,     get_api_info);
 
@@ -111,6 +115,31 @@ void post_api_alarm_mute(){
 }
 
 void cors_api_alarm_mute(){
+    web::webserver.send(200, "application/json", "");
+    return;
+}
+
+void post_api_display(){
+    if(web::webserver.hasArg("plain")) {
+        web::webserver.arg("plain").toCharArray(api_json_buffer, config::json_buffer_size);
+        JsonDocument doc;
+        DeserializationError error = deserializeJson(doc, api_json_buffer);
+        if (!error && doc.containsKey("state")) {
+            String state = doc["state"].as<String>();
+            state.toLowerCase();
+            if (state == "on" && !display.is_screen_on) display.toggle_screen();
+            else if (state == "off" && display.is_screen_on) display.toggle_screen();
+            else if (state == "toggle") display.toggle_screen();
+        } else {
+            display.toggle_screen();
+        }
+    } else {
+        display.toggle_screen();
+    }
+    web::webserver.send(200, "application/json", "{\"success\": true}");
+}
+
+void cors_api_display(){
     web::webserver.send(200, "application/json", "");
     return;
 }
